@@ -1,0 +1,59 @@
+import socket
+import threading
+from pathlib import Path
+
+folder = Path("server_files")
+folder.mkdir(exist_ok=True)
+
+(folder / "tcp_sample.txt").write_text(
+    "Welcome to TCP socket programming."
+)
+
+server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+server.bind(("127.0.0.1", 0))
+server.listen(1)
+
+address = server.getsockname()
+
+def server_program():
+    conn, addr = server.accept()
+
+    with conn:
+        filename = conn.makefile("rb").readline().decode().strip()
+        path = folder / filename
+
+        if path.is_file():
+            conn.sendall(b"OK\n")
+            conn.sendall(path.read_bytes())
+        else:
+            conn.sendall(b"NOT_FOUND\nFile not found")
+
+    server.close()
+
+
+def client_program():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as client:
+        client.connect(address)
+
+        filename = "tcp_sample.txt"
+
+        print("Requested file:", filename)
+
+        client.sendall((filename + "\n").encode())
+
+        with client.makefile("rb") as response:
+            status = response.readline().decode().strip()
+            data = response.read()
+
+        if status == "OK":
+            print("File received successfully")
+            print("File contents:", data.decode())
+        else:
+            print("File not found")
+
+
+thread = threading.Thread(target=server_program)
+thread.start()
+
+client_program()
+thread.join()
